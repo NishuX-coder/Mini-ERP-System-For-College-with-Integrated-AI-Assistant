@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Profile — RAIT ERP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="style.css"/>
+<style>
+  .avatar-large {
+    width: 80px; height: 80px; border-radius: 50%;
+    background: var(--red); display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-size: 30px; font-weight: 800; color: white;
+    box-shadow: 0 0 30px var(--red-glow); margin: 0 auto 14px;
+  }
+  .profile-label { font-size: 11px; font-weight: 700; color: var(--text-3); letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 6px; }
+  .profile-grid  { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .info-row { display: flex; justify-content: space-between; align-items: center; padding: 11px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .info-row:last-child { border-bottom: none; }
+  .info-key { font-size: 12px; color: var(--text-3); }
+  .info-val { font-size: 13px; font-weight: 600; color: white; }
+  .assign-mini-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .assign-mini-row:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+
+<div class="layout" id="appLayout"></div>
+
+<script src="script.js"></script>
+<script>
+
+const EMAIL = localStorage.getItem('userEmail') || 'student@dypatil.edu';
+const ROLE  = localStorage.getItem('role') || 'student';
+const BASE  = 'http://localhost:5000';
+
+document.getElementById('appLayout').innerHTML = sidebarHTML() + `
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Profile</div>
+        <div class="topbar-sub" id="topbarDate">—</div>
+      </div>
+      <div class="topbar-right">
+        <div class="t-pill"><span class="dot"></span> Portal Active</div>
+        <div class="t-pill sem" id="semBadge">Sem —</div>
+        <div class="t-pill" id="topbarEmail" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</div>
+      </div>
+    </div>
+    <div class="content" id="profileContent">
+      <div class="glass-card"><div class="empty-state"><div class="emoji">⏳</div>Loading profile...</div></div>
+    </div>
+  </div>
+` + toastHTML();
+
+initSidebar('profile');
+
+/* ════════════════════════════════════
+   FETCH BACKEND DATA
+════════════════════════════════════ */
+async function fetchAttendance() {
+  try {
+    const res = await fetch(`${BASE}/api/attendance/${EMAIL}`);
+    if (!res.ok) return [];
+    return await res.json();
+  } catch { return []; }
+}
+
+async function fetchAssignments() {
+  try {
+    const url = ROLE === 'teacher'
+      ? `${BASE}/api/assignment`
+      : `${BASE}/api/assignment/student/${EMAIL}`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    return await res.json();
+  } catch { return []; }
+}
+
+/* ════════════════════════════════════
+   RENDER PROFILE
+════════════════════════════════════ */
+async function renderProfile() {
+  const [attendanceData, assignments] = await Promise.all([
+    fetchAttendance(),
+    fetchAssignments()
+  ]);
+
+  const initial  = EMAIL[0]?.toUpperCase() || 'S';
+  const sem      = localStorage.getItem('semester') || 'VI';
+
+  /* Attendance average */
+  const attAvg = attendanceData.length > 0
+    ? Math.round(attendanceData.reduce((s,a)=>s+a.percentage,0)/attendanceData.length) : 0;
+
+  /* Assignment stats */
+  let pending=0, submitted=0, checked=0, totalMarks=0, totalMax=0, marksCount=0;
+
+  if (ROLE === 'student') {
+    pending   = assignments.filter(a=>!a.submission).length;
+    submitted = assignments.filter(a=>a.submission?.status==='submitted').length;
+    checked   = assignments.filter(a=>a.submission?.status==='checked').length;
+    assignments.forEach(a=>{
+      if (a.submission?.status==='checked' && a.submission?.marks!=null) {
+        totalMarks += a.submission.marks;
+        totalMax   += (a.maxMarks||20);
+        marksCount++;
+      }
+    });
+  } else {
+    // Teacher stats
+    pending   = assignments.reduce((s,a)=>s+(a.submissions||[]).filter(s=>s.status==='submitted').length,0);
+    checked   = assignments.reduce((s,a)=>s+(a.submissions||[]).filter(s=>s.status==='checked').length,0);
+  }
+
+  const avgScore = marksCount>0 ? Math.round((totalMarks/totalMax)*100) : null;
+
+  /* Recent assignments (last 5) */
+  const recentAssigns = assignments.slice(0,5);
+
+  document.getElementById('profileContent').innerHTML = `
+    <div style="display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start">
+
+      <!-- Left: Profile Card -->
+      <div class="glass-card" style="padding:28px;text-align:center">
+        <div class="avatar-large">${initial}</div>
+        <div style="font-family:'Syne',sans-serif;font-size:15px;font-weight:800;color:white;margin-bottom:4px;word-break:break-all">${EMAIL}</div>
+        <div style="font-size:11px;color:var(--text-3);margin-bottom:20px;text-transform:capitalize">${ROLE} · Sem ${sem}</div>
+
+        <div style="text-align:left;border-top:1px solid rgba(255,255,255,0.07);padding-top:18px">
+          <div class="info-row"><span class="info-key">Programme</span><span class="info-val">B.Tech CS</span></div>
+          <div class="info-row"><span class="info-key">Semester</span><span class="info-val">${sem}</span></div>
+          <div class="info-row"><span class="info-key">Role</span><span class="info-val" style="text-transform:capitalize">${ROLE}</span></div>
+          <div class="info-row"><span class="info-key">Academic Year</span><span class="info-val">2025–26</span></div>
+          <div class="info-row"><span class="info-key">Institute</span><span class="info-val">RAIT</span></div>
+          <div class="info-row"><span class="info-key">University</span><span class="info-val">D Y Patil</span></div>
+        </div>
+      </div>
+
+      <!-- Right -->
+      <div style="display:flex;flex-direction:column;gap:16px">
+
+        <!-- Edit Profile -->
+        <div class="glass-card">
+          <div class="ph"><div class="pt">Edit Profile</div></div>
+          <div style="padding:20px;display:flex;flex-direction:column;gap:14px">
+            <div class="profile-grid">
+              <div>
+                <div class="profile-label">Email Address</div>
+                <input class="glass-input" id="editEmail" value="${EMAIL}" type="email"/>
+              </div>
+              <div>
+                <div class="profile-label">Semester</div>
+                <select class="glass-input" id="editSem">
+                  ${['I','II','III','IV','V','VI','VII','VIII'].map(s=>`<option value="${s}" ${sem===s?'selected':''}>${s}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+            <button class="glass-btn" onclick="saveProfile()" style="width:fit-content">💾 Save Changes</button>
+          </div>
+        </div>
+
+        <!-- Live Stats from Backend -->
+        <div class="stats-strip" style="grid-template-columns:repeat(${ROLE==='student'?4:3},1fr)">
+          <div class="glass-card sc red">
+            <div class="sc-ico red">📅</div>
+            <div class="sc-label">Attendance</div>
+            <div class="sc-val">${attAvg}<sup>%</sup></div>
+            <div class="sc-sub ${attAvg<80?'warn':'ok'}">${attAvg<80?'Below target':'On track'}</div>
+          </div>
+          ${ROLE==='student'?`
+          <div class="glass-card sc amber">
+            <div class="sc-ico amber">⏰</div>
+            <div class="sc-label">Pending</div>
+            <div class="sc-val">${pending}</div>
+            <div class="sc-sub warn">to submit</div>
+          </div>
+          <div class="glass-card sc blue">
+            <div class="sc-ico blue">📤</div>
+            <div class="sc-label">Submitted</div>
+            <div class="sc-val">${submitted}</div>
+            <div class="sc-sub info">awaiting check</div>
+          </div>
+          <div class="glass-card sc green">
+            <div class="sc-ico green">✅</div>
+            <div class="sc-label">Checked</div>
+            <div class="sc-val">${checked}</div>
+            <div class="sc-sub ok">marks given</div>
+          </div>`:`
+          <div class="glass-card sc amber">
+            <div class="sc-ico amber">⏰</div>
+            <div class="sc-label">To Grade</div>
+            <div class="sc-val">${pending}</div>
+            <div class="sc-sub warn">submissions</div>
+          </div>
+          <div class="glass-card sc green">
+            <div class="sc-ico green">✅</div>
+            <div class="sc-label">Graded</div>
+            <div class="sc-val">${checked}</div>
+            <div class="sc-sub ok">completed</div>
+          </div>`}
+        </div>
+
+        <!-- Average Score (student only) -->
+        ${avgScore!==null?`
+        <div class="glass-card">
+          <div class="ph"><div class="pt">Overall Assignment Score</div></div>
+          <div style="padding:16px 20px;display:flex;align-items:center;gap:20px">
+            <div style="font-family:'Syne',sans-serif;font-size:42px;font-weight:800;color:${avgScore>=80?'#22c55e':avgScore>=60?'#f59e0b':'#c8102e'}">${avgScore}<span style="font-size:18px;color:var(--text-3)">%</span></div>
+            <div>
+              <div style="font-size:13px;color:var(--text-2)">Average across ${marksCount} checked assignment${marksCount>1?'s':''}</div>
+              <div style="font-size:11px;color:var(--text-3);margin-top:4px">${totalMarks} marks out of ${totalMax} total</div>
+            </div>
+          </div>
+        </div>`:''}
+
+        <!-- Recent Assignments -->
+        <div class="glass-card">
+          <div class="ph">
+            <div class="pt">Recent Assignments</div>
+            <a href="assignments.html" style="font-size:11px;color:var(--blue);text-decoration:none">View all →</a>
+          </div>
+          <div style="padding:0 20px 16px">
+            ${recentAssigns.length===0
+              ?`<div style="color:var(--text-3);font-size:13px;padding:16px 0">No assignments yet.</div>`
+              :recentAssigns.map(a=>{
+                let statusLabel='', statusColor='var(--text-3)';
+                if (ROLE==='student') {
+                  if (!a.submission)                             { statusLabel='Pending';   statusColor='#f59e0b'; }
+                  else if (a.submission.status==='submitted')   { statusLabel='Submitted'; statusColor='#3b82f6'; }
+                  else if (a.submission.status==='checked') {
+                    statusLabel=`${a.submission.marks}/${a.maxMarks||20}`;
+                    statusColor='#22c55e';
+                  }
+                } else {
+                  const subCount=(a.submissions||[]).length;
+                  statusLabel=`${subCount} submission${subCount!==1?'s':''}`;
+                  statusColor='#3b82f6';
+                }
+                return `<div class="assign-mini-row">
+                  <div>
+                    <div style="font-size:13px;font-weight:600;color:white">${a.title}</div>
+                    <div style="font-size:11px;color:var(--text-3)">${a.subject}</div>
+                  </div>
+                  <span style="font-size:12px;font-weight:700;color:${statusColor}">${statusLabel}</span>
+                </div>`;
+              }).join('')}
+          </div>
+        </div>
+
+      </div>
+    </div>
+  `;
+}
+
+/* ════════════════════════════════════
+   SAVE PROFILE (localStorage only)
+════════════════════════════════════ */
+function saveProfile() {
+  const email = document.getElementById('editEmail').value.trim();
+  const sem   = document.getElementById('editSem').value;
+  if (!email) { showToast('Email cannot be empty','error'); return; }
+  localStorage.setItem('userEmail', email);
+  localStorage.setItem('semester', sem);
+  showToast('Profile updated!','success');
+  setTimeout(()=>location.reload(), 800);
+}
+
+/* ════════════════════════════════════
+   INIT + REAL-TIME POLLING every 15s
+════════════════════════════════════ */
+renderProfile();
+setInterval(renderProfile, 15000);
+
+</script>
+</body>
+</html>

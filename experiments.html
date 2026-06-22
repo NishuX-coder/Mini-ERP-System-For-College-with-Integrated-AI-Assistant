@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Experiments — RAIT ERP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="style.css"/>
+<style>
+  .exp-grid { display: flex; flex-direction: column; gap: 12px; }
+  .exp-card { overflow: hidden; }
+  .exp-card-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .exp-num {
+    width: 36px; height: 36px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 800;
+    flex-shrink: 0; color: white;
+  }
+  .exp-title  { font-size: 14px; font-weight: 700; color: white; margin-bottom: 4px; }
+  .exp-subject { font-size: 11.5px; color: var(--text-3); }
+  .exp-body   { padding: 12px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .status-select {
+    padding: 7px 12px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+    border: 1px solid rgba(255,255,255,0.15); background: var(--glass-bg);
+    color: white; font-family: 'Plus Jakarta Sans', sans-serif; cursor: pointer;
+    outline: none; transition: var(--t);
+  }
+  .status-select:focus { border-color: rgba(200,16,46,0.5); }
+  .status-select option { background: #2d0010; }
+
+  .subject-section-label {
+    font-size: 9px; font-weight: 700; letter-spacing: 2.5px;
+    text-transform: uppercase; color: var(--text-3);
+    padding: 4px 0; margin-bottom: 4px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .subject-section-label::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.07); }
+
+  .exp-progress-bar { flex: 1; min-width: 120px; }
+  .exp-progress-label { font-size: 11px; color: var(--text-3); margin-bottom: 5px; }
+</style>
+</head>
+<body>
+
+<div class="layout" id="appLayout"></div>
+
+<script src="script.js"></script>
+<script>
+document.getElementById('appLayout').innerHTML = sidebarHTML() + `
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Experiments</div>
+        <div class="topbar-sub" id="topbarDate">—</div>
+      </div>
+      <div class="topbar-right">
+        <div class="t-pill"><span class="dot"></span> Portal Active</div>
+        <div class="t-pill sem" id="semBadge">Sem —</div>
+        <div class="t-pill" id="topbarEmail" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="stats-strip" id="expStats"></div>
+      <div class="glass-card" style="padding:14px 20px;flex-shrink:0">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span style="font-size:12px;font-weight:600;color:var(--text-3)">Filter by subject:</span>
+          <select class="glass-input" id="subjectFilter" style="width:220px" onchange="renderExperiments()">
+            <option value="">All Subjects</option>
+            ${SUBJECTS.map(s=>`<option value="${s}">${s}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+      <div id="expContent"></div>
+    </div>
+  </div>
+`;
+
+initSidebar('experiments');
+
+async function renderExperiments() {
+  const experiments = await api('/api/experiments');
+  const subFilter = document.getElementById('subjectFilter')?.value || '';
+
+  const total     = experiments.length;
+  const completed = experiments.filter(e=>e.status==='completed').length;
+  const submitted = experiments.filter(e=>e.status==='submitted').length;
+  const notStarted= experiments.filter(e=>e.status==='not_started').length;
+
+  document.getElementById('expStats').innerHTML = `
+    <div class="glass-card sc blue"><div class="sc-ico blue">🧪</div><div class="sc-label">Total</div><div class="sc-val">${total}</div><div class="sc-sub">experiments</div></div>
+    <div class="glass-card sc green"><div class="sc-ico green">✅</div><div class="sc-label">Completed</div><div class="sc-val">${completed}</div><div class="sc-sub ok">fully done</div></div>
+    <div class="glass-card sc amber"><div class="sc-ico amber">📤</div><div class="sc-label">Submitted</div><div class="sc-val">${submitted}</div><div class="sc-sub warn">under review</div></div>
+    <div class="glass-card sc red"><div class="sc-ico red">⏳</div><div class="sc-label">Not Started</div><div class="sc-val">${notStarted}</div><div class="sc-sub warn">pending</div></div>
+  `;
+
+  // Group by subject
+  let filtered = experiments;
+  if (subFilter) filtered = filtered.filter(e => e.subject === subFilter);
+
+  // Group
+  const grouped = {};
+  filtered.forEach(e => {
+    if (!grouped[e.subject]) grouped[e.subject] = [];
+    grouped[e.subject].push(e);
+  });
+
+  let html = '<div class="exp-grid">';
+
+  Object.entries(grouped).forEach(([subject, exps]) => {
+    const si = SUBJECTS.indexOf(subject);
+    const color = SUBJECT_COLORS[si] || 'var(--red)';
+    const doneCount = exps.filter(e=>e.status!=='not_started').length;
+
+    html += `
+      <div class="subject-section-label" style="color:${color}">${subject} <span style="color:var(--text-3);font-size:9px">(${doneCount}/${exps.length} done)</span></div>
+    `;
+
+    exps.forEach((e, idx) => {
+      html += `
+        <div class="glass-card exp-card">
+          <div class="exp-card-header">
+            <div style="display:flex;align-items:center;gap:12px;flex:1">
+              <div class="exp-num" style="background:${color}22;border:1px solid ${color}44;color:${color}">${String(idx+1).padStart(2,'0')}</div>
+              <div style="flex:1">
+                <div class="exp-title">${e.title}</div>
+                <div class="exp-subject">${subject}</div>
+              </div>
+            </div>
+            ${chipHTML(e.status)}
+          </div>
+          <div class="exp-body">
+            <div style="flex:1">
+              <div class="exp-progress-label">Progress</div>
+              <div class="prog-track" style="margin-bottom:0">
+                <div class="prog-fill ${e.status==='completed'?'green':e.status==='submitted'?'amber':'red'}"
+                  style="width:${e.status==='completed'?'100':e.status==='submitted'?'60':'0'}%"></div>
+              </div>
+            </div>
+            <select class="status-select" onchange="updateExpStatus(${e.id}, this.value)">
+              <option value="not_started" ${e.status==='not_started'?'selected':''}>Not Started</option>
+              <option value="submitted"   ${e.status==='submitted'  ?'selected':''}>Submitted</option>
+              <option value="completed"   ${e.status==='completed'  ?'selected':''}>Completed</option>
+            </select>
+          </div>
+        </div>
+      `;
+    });
+  });
+
+  if (!filtered.length) {
+    html += `<div class="glass-card"><div class="empty-state"><div class="emoji">🔬</div>No experiments found.</div></div>`;
+  }
+
+  html += '</div>';
+  document.getElementById('expContent').innerHTML = html;
+}
+
+function updateExpStatus(id, newStatus) {
+  const data = loadData();
+  const e = data.experiments.find(e => e.id === id);
+  if (e) { e.status = newStatus; saveData(data); }
+  showToast(`Experiment status updated to "${newStatus.replace('_',' ')}"`, 'success');
+  renderExperiments();
+}
+
+startAutoRefresh(renderExperiments);
+window.addEventListener('erpDataChanged', renderExperiments);
+</script>
+</body>
+</html>

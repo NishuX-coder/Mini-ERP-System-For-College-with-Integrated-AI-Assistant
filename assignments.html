@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Assignments — RAIT ERP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="style.css"/>
+<style>
+  .assign-card { padding: 0; overflow: hidden; }
+  .assign-header {
+    padding: 18px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    display: flex; align-items: flex-start;
+    justify-content: space-between; gap: 12px;
+  }
+  .assign-title { font-size: 14px; font-weight: 700; color: white; margin-bottom: 4px; }
+  .assign-meta  { font-size: 11.5px; color: var(--text-3); display: flex; gap: 14px; flex-wrap: wrap; }
+  .assign-meta span { display: flex; align-items: center; gap: 4px; }
+  .assign-body  { padding: 14px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .assign-marks { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: white; }
+  .assign-marks span { font-size: 13px; font-weight: 500; color: var(--text-3); }
+  .color-bar { width: 4px; border-radius: 4px; align-self: stretch; flex-shrink: 0; min-height: 60px; }
+  .subject-tag {
+    display: inline-block; font-size: 10px; font-weight: 700;
+    padding: 2px 8px; border-radius: 5px; letter-spacing: 0.3px;
+    background: rgba(255,255,255,0.08); color: var(--text-2); border: 1px solid rgba(255,255,255,0.1);
+  }
+  .assigns-grid { display: flex; flex-direction: column; gap: 12px; }
+  .filter-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ftab {
+    padding: 6px 14px; border-radius: 8px; cursor: pointer;
+    font-size: 12px; font-weight: 600; border: 1px solid rgba(255,255,255,0.12);
+    background: var(--glass-bg); color: var(--text-2); transition: var(--t);
+  }
+  .ftab.active { background: var(--red-light); border-color: rgba(200,16,46,0.4); color: white; }
+  .ftab:hover:not(.active) { background: var(--glass-bg2); color: white; }
+
+  /* PDF upload */
+  .pdf-drop-zone {
+    border: 2px dashed rgba(255,255,255,0.2); border-radius: 12px;
+    padding: 20px; text-align: center; cursor: pointer; transition: var(--t);
+    background: rgba(255,255,255,0.03); position: relative;
+  }
+  .pdf-drop-zone:hover, .pdf-drop-zone.dragover {
+    border-color: rgba(200,16,46,0.6); background: rgba(200,16,46,0.07);
+  }
+  .pdf-drop-zone input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .pdf-drop-zone .drop-icon { font-size: 28px; margin-bottom: 6px; }
+  .pdf-drop-zone .drop-text { font-size: 12px; color: var(--text-3); }
+  .pdf-drop-zone .drop-text strong { color: var(--text-2); }
+  .pdf-selected {
+    display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+    border-radius: 8px; background: rgba(34,197,94,0.1);
+    border: 1px solid rgba(34,197,94,0.3); font-size: 12px; color: #22c55e; margin-top: 8px;
+  }
+  .upload-progress {
+    height: 4px; border-radius: 4px; background: rgba(255,255,255,0.1);
+    margin-top: 10px; overflow: hidden; display: none;
+  }
+  .upload-progress-bar {
+    height: 100%; background: var(--red); border-radius: 4px;
+    width: 0%; transition: width 0.3s ease;
+  }
+
+  /* Submissions */
+  .sub-row {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .sub-row:last-child { border-bottom: none; }
+  .sub-email { font-size: 12px; font-weight: 600; color: white; flex: 1; min-width: 160px; }
+  .sub-file  { font-size: 11px; color: var(--text-3); flex: 1; min-width: 120px; }
+  .sub-notes { font-size: 11px; color: var(--text-3); font-style: italic; }
+  .marks-inline { display: flex; gap: 6px; align-items: center; }
+  .marks-inline input {
+    width: 64px; padding: 5px 8px; border-radius: 7px; font-size: 12px;
+    background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.15);
+    color: white; outline: none;
+  }
+  .marks-inline input:focus { border-color: rgba(200,16,46,0.5); }
+  .assign-desc {
+    font-size: 12px; color: var(--text-3); line-height: 1.6;
+    padding: 10px 20px 14px; border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .subs-panel { padding: 0 20px 16px; display: none; }
+  .subs-panel.open { display: block; }
+  .subs-panel-title {
+    font-size: 11px; font-weight: 700; color: var(--text-3);
+    letter-spacing: 0.5px; text-transform: uppercase; margin: 14px 0 10px;
+  }
+  .role-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.4px; padding: 3px 10px; border-radius: 6px;
+  }
+  .role-badge.teacher { background: rgba(168,85,247,0.15); color: #a855f7; border: 1px solid rgba(168,85,247,0.3); }
+  .role-badge.student { background: rgba(59,130,246,0.15); color: #3b82f6; border: 1px solid rgba(59,130,246,0.3); }
+</style>
+</head>
+<body>
+
+<div class="layout" id="appLayout"></div>
+
+<!-- STUDENT: Submit Modal -->
+<div class="modal-overlay" id="uploadModal">
+  <div class="modal">
+    <div class="modal-title">📤 Submit Assignment</div>
+    <div class="modal-row">
+      <div class="modal-label">Assignment</div>
+      <input class="glass-input" id="modalAssignTitle" readonly/>
+    </div>
+    <div class="modal-row">
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <div class="ftab active" id="tabPdf" onclick="switchTab('pdf')">📄 Upload PDF</div>
+        <div class="ftab" id="tabLink" onclick="switchTab('link')">🔗 Drive Link</div>
+      </div>
+    </div>
+    <div id="pdfTab" class="modal-row">
+      <div class="modal-label">Select File</div>
+      <div class="pdf-drop-zone" id="dropZone">
+        <!-- ✅ FIX 1: PDF only -->
+        <input type="file" id="pdfFile" accept="application/pdf" onchange="handleFileSelect(this)"/>
+        <div class="drop-icon">📄</div>
+        <div class="drop-text"><strong>Click to browse</strong> or drag & drop</div>
+        <div class="drop-text" style="margin-top:4px">PDF files only</div>
+      </div>
+      <div id="fileSelectedInfo" style="display:none" class="pdf-selected">
+        <span>📎</span><span id="fileSelectedName">—</span>
+      </div>
+      <div class="upload-progress" id="uploadProgress">
+        <div class="upload-progress-bar" id="uploadProgressBar"></div>
+      </div>
+    </div>
+    <div id="linkTab" class="modal-row" style="display:none">
+      <div class="modal-label">Google Drive / File URL</div>
+      <input class="glass-input" id="modalFileUrl" placeholder="https://drive.google.com/..."/>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Notes (optional)</div>
+      <input class="glass-input" id="modalNotes" placeholder="Any notes for the teacher..."/>
+    </div>
+    <div class="modal-actions">
+      <button class="glass-btn secondary" onclick="closeModal('uploadModal')">Cancel</button>
+      <button class="glass-btn" id="submitBtn" onclick="submitAssignment()">📤 Submit</button>
+    </div>
+  </div>
+</div>
+
+<!-- TEACHER: Create Modal -->
+<div class="modal-overlay" id="createModal">
+  <div class="modal">
+    <div class="modal-title">➕ Create Assignment</div>
+    <div class="modal-row">
+      <div class="modal-label">Title</div>
+      <input class="glass-input" id="createTitle" placeholder="e.g. Divide & Conquer Lab"/>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Subject</div>
+      <select class="glass-input" id="createSubject">
+        <option value="">Select subject...</option>
+      </select>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Description</div>
+      <input class="glass-input" id="createDesc" placeholder="Brief description..."/>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Deadline</div>
+      <input class="glass-input" type="date" id="createDeadline"/>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Max Marks</div>
+      <input class="glass-input" type="number" id="createMaxMarks" placeholder="20" min="1" max="100"/>
+    </div>
+    <div class="modal-actions">
+      <button class="glass-btn secondary" onclick="closeModal('createModal')">Cancel</button>
+      <button class="glass-btn" onclick="createAssignment()">✅ Create</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+
+const ROLE  = localStorage.getItem('role')  || 'student';
+const EMAIL = localStorage.getItem('userEmail') || '';
+const BASE  = 'http://localhost:5000';
+
+let selectedFile    = null;
+let currentTab      = 'pdf';
+let currentFilter   = 'all';
+let currentAssignId = null;
+
+/* BUILD LAYOUT */
+document.getElementById('appLayout').innerHTML = sidebarHTML() + `
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Assignments</div>
+        <div class="topbar-sub" id="topbarDate">—</div>
+      </div>
+      <div class="topbar-right">
+        <div class="t-pill"><span class="dot"></span> Portal Active</div>
+        <span class="role-badge ${ROLE}">${ROLE==='teacher'?'🎓 Teacher':'👤 Student'}</span>
+        <div class="t-pill sem" id="semBadge">Sem —</div>
+        <div class="t-pill" id="topbarEmail" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="glass-card" style="padding:14px 20px;flex-shrink:0">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div class="filter-tabs" id="statusTabs">
+            <div class="ftab active" onclick="setFilter('all',this)">All</div>
+            ${ROLE==='student'?`
+              <div class="ftab" onclick="setFilter('pending',this)">Pending</div>
+              <div class="ftab" onclick="setFilter('submitted',this)">Submitted</div>
+              <div class="ftab" onclick="setFilter('checked',this)">Checked</div>
+            `:`
+              <div class="ftab" onclick="setFilter('no_submissions',this)">No Submissions</div>
+              <div class="ftab" onclick="setFilter('has_submissions',this)">Has Submissions</div>
+            `}
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <select class="glass-input" id="subjectFilter" style="width:190px" onchange="renderAssignments()">
+              <option value="">All Subjects</option>
+              ${SUBJECTS.map(s=>`<option value="${s}">${s}</option>`).join('')}
+            </select>
+            ${ROLE==='teacher'?`<button class="glass-btn" onclick="openCreate()">➕ New Assignment</button>`:''}
+          </div>
+        </div>
+      </div>
+      <div class="stats-strip" id="assignStats"></div>
+      <div class="assigns-grid" id="assignList"></div>
+    </div>
+  </div>
+` + toastHTML();
+
+initSidebar('assignments');
+
+// Populate subject dropdown in create modal
+const sel = document.getElementById('createSubject');
+if (sel) SUBJECTS.forEach(s => { const o=document.createElement('option'); o.value=s; o.textContent=s; sel.appendChild(o); });
+
+/* FILTER */
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.ftab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  renderAssignments();
+}
+
+/* RENDER */
+async function renderAssignments() {
+  document.getElementById('assignList').innerHTML =
+    `<div class="glass-card"><div class="empty-state"><div class="emoji">⏳</div>Loading...</div></div>`;
+
+  let assignments = [];
+  try {
+    const url = ROLE==='student'
+      ? `${BASE}/api/assignment/student/${EMAIL}`
+      : `${BASE}/api/assignment`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error();
+    assignments = await res.json();
+  } catch {
+    document.getElementById('assignList').innerHTML =
+      `<div class="glass-card"><div class="empty-state"><div class="emoji">❌</div>Cannot reach server. Make sure your backend is running on port 5000.</div></div>`;
+    document.getElementById('assignStats').innerHTML = '';
+    return;
+  }
+
+  /* Stats */
+  if (ROLE==='student') {
+    const total=assignments.length, pending=assignments.filter(a=>deriveStatus(a)==='pending').length,
+      submitted=assignments.filter(a=>deriveStatus(a)==='submitted').length,
+      checked=assignments.filter(a=>deriveStatus(a)==='checked').length;
+    document.getElementById('assignStats').innerHTML = `
+      <div class="glass-card sc amber"><div class="sc-ico amber">📋</div><div class="sc-label">Total</div><div class="sc-val">${total}</div><div class="sc-sub">assignments</div></div>
+      <div class="glass-card sc red"><div class="sc-ico red">⏰</div><div class="sc-label">Pending</div><div class="sc-val">${pending}</div><div class="sc-sub warn">to submit</div></div>
+      <div class="glass-card sc blue"><div class="sc-ico blue">📤</div><div class="sc-label">Submitted</div><div class="sc-val">${submitted}</div><div class="sc-sub info">awaiting check</div></div>
+      <div class="glass-card sc green"><div class="sc-ico green">✅</div><div class="sc-label">Checked</div><div class="sc-val">${checked}</div><div class="sc-sub ok">marks given</div></div>`;
+  } else {
+    const total=assignments.length,
+      totalSub=assignments.reduce((s,a)=>s+(a.submissions||[]).length,0),
+      checked=assignments.reduce((s,a)=>s+(a.submissions||[]).filter(s=>s.status==='checked').length,0);
+    document.getElementById('assignStats').innerHTML = `
+      <div class="glass-card sc amber"><div class="sc-ico amber">📋</div><div class="sc-label">Assignments</div><div class="sc-val">${total}</div><div class="sc-sub">created</div></div>
+      <div class="glass-card sc blue"><div class="sc-ico blue">📤</div><div class="sc-label">Submissions</div><div class="sc-val">${totalSub}</div><div class="sc-sub info">received</div></div>
+      <div class="glass-card sc green"><div class="sc-ico green">✅</div><div class="sc-label">Checked</div><div class="sc-val">${checked}</div><div class="sc-sub ok">marks given</div></div>`;
+  }
+
+  /* Filter */
+  let filtered = assignments;
+  if (ROLE==='student') {
+    if (currentFilter!=='all') filtered=filtered.filter(a=>deriveStatus(a)===currentFilter);
+  } else {
+    if (currentFilter==='no_submissions')  filtered=filtered.filter(a=>!(a.submissions||[]).length);
+    if (currentFilter==='has_submissions') filtered=filtered.filter(a=> (a.submissions||[]).length>0);
+  }
+  const subFilter=document.getElementById('subjectFilter')?.value||'';
+  if (subFilter) filtered=filtered.filter(a=>a.subject===subFilter);
+
+  if (!filtered.length) {
+    document.getElementById('assignList').innerHTML =
+      `<div class="glass-card"><div class="empty-state"><div class="emoji">📭</div>No assignments match your filter.</div></div>`;
+    return;
+  }
+
+  document.getElementById('assignList').innerHTML = filtered.map((a,i)=>{
+    const si=SUBJECTS.indexOf(a.subject), color=SUBJECT_COLORS[si]||'var(--red)', abbr=SUBJECT_ABBR[a.subject]||a.subject;
+    return ROLE==='student' ? renderStudentCard(a,i,color,abbr) : renderTeacherCard(a,i,color,abbr);
+  }).join('');
+}
+
+/* STUDENT CARD */
+function deriveStatus(a) {
+  if (!a.submission) return 'pending';
+  return a.submission.status;
+}
+
+function renderStudentCard(a,i,color,abbr) {
+  const status=deriveStatus(a), marks=a.submission?.marks??null, maxMarks=a.maxMarks||20;
+  const canSubmit=status==='pending';
+  const safeTitle=(a.title||'').replace(/'/g,"\\'");
+  const safeId=a._id||a.assignmentId||'';
+  const daysLeft=a.deadline ? Math.ceil((new Date(a.deadline)-new Date())/86400000) : null;
+  const deadlineWarn = daysLeft!==null && daysLeft<=2 && canSubmit
+    ? `<span style="color:#f59e0b;font-size:11px;font-weight:700">⚠ ${daysLeft<=0?'Overdue!':'Due in '+daysLeft+'d'}</span>` : '';
+
+  return `
+    <div class="glass-card assign-card" style="display:flex;align-items:stretch;animation-delay:${i*0.06}s">
+      <div class="color-bar" style="background:${color};margin:12px 0 12px 12px"></div>
+      <div style="flex:1">
+        <div class="assign-header">
+          <div>
+            <div style="margin-bottom:6px"><span class="subject-tag">${abbr}</span></div>
+            <div class="assign-title">${a.title}</div>
+            <div class="assign-meta">
+              <span>📅 Due: ${fmtDate(a.deadline)}</span>
+              <span>📊 Max: ${maxMarks} marks</span>
+              ${deadlineWarn}
+            </div>
+          </div>
+          ${chipHTML(status)}
+        </div>
+        ${a.description?`<div class="assign-desc">${a.description}</div>`:''}
+        <div class="assign-body">
+          ${marks!==null?`<div><div class="assign-marks">${marks}<span> / ${maxMarks}</span></div><div style="font-size:11px;color:var(--text-3)">Marks obtained</div></div>`:''}
+          <div style="flex:1"></div>
+          ${canSubmit?`<button class="glass-btn small" onclick="openUpload('${safeId}','${safeTitle}')">📤 Submit</button>`:''}
+          ${status==='submitted'?`<span style="font-size:12px;color:var(--blue)">⏳ Awaiting marks...</span>`:''}
+          ${status==='checked'?`<span style="font-size:12px;color:#22c55e">✓ Graded</span>`:''}
+          <!-- ✅ FIX 2: Student view link uses full backend URL -->
+          ${a.submission?.fileUrl?`<a href="http://localhost:5000${a.submission.fileUrl}" target="_blank" style="font-size:11px;color:var(--blue);text-decoration:none">📎 View Submission</a>`:''}
+        </div>
+      </div>
+    </div>`;
+}
+
+/* TEACHER CARD */
+function renderTeacherCard(a,i,color,abbr) {
+  const subs=a.submissions||[], checked=subs.filter(s=>s.status==='checked').length;
+  const panelId=`panel_${a._id}`;
+  const subsHTML=subs.length===0
+    ?`<div style="font-size:12px;color:var(--text-3);padding:8px 0">No submissions yet.</div>`
+    :subs.map(sub=>{
+      const inputId=`mi_${a._id}_${sub.studentEmail.replace(/[@.]/g,'_')}`;
+      return `<div class="sub-row">
+        <div class="sub-email">👤 ${sub.studentEmail}</div>
+        ${sub.fileUrl
+          /* ✅ FIX 3: Teacher view link uses full backend URL */
+          ?`<div class="sub-file">📎 <a href="http://localhost:5000${sub.fileUrl}" target="_blank" style="color:var(--blue);text-decoration:none">${sub.fileUrl.startsWith('[PDF]')?sub.fileUrl:sub.fileUrl.length>40?sub.fileUrl.slice(0,40)+'…':sub.fileUrl}</a></div>`
+          :'<div class="sub-file" style="color:var(--text-3)">No file</div>'}
+        ${sub.notes?`<div class="sub-notes">💬 ${sub.notes}</div>`:''}
+        <div class="marks-inline">
+          ${sub.status==='checked'
+            ?`<span style="font-size:13px;font-weight:700;color:#22c55e">${sub.marks} / ${a.maxMarks||20}</span><span style="font-size:11px;color:var(--text-3)">✓ Checked</span>`
+            :`<input type="number" min="0" max="${a.maxMarks||20}" placeholder="Marks" id="${inputId}"/>
+              <button class="glass-btn small" onclick="giveMarks('${a._id}','${sub.studentEmail}',${a.maxMarks||20})">Save</button>`}
+        </div>
+      </div>`;
+    }).join('');
+
+  return `
+    <div class="glass-card assign-card" style="display:flex;align-items:stretch;animation-delay:${i*0.06}s">
+      <div class="color-bar" style="background:${color};margin:12px 0 12px 12px"></div>
+      <div style="flex:1">
+        <div class="assign-header">
+          <div>
+            <div style="margin-bottom:6px"><span class="subject-tag">${abbr}</span></div>
+            <div class="assign-title">${a.title}</div>
+            <div class="assign-meta">
+              <span>📅 Due: ${fmtDate(a.deadline)}</span>
+              <span>📊 Max: ${a.maxMarks||20} marks</span>
+              <span>📤 ${subs.length} submitted · ✅ ${checked} checked</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            ${subs.length>0
+              ?`<button class="glass-btn small" onclick="togglePanel('${panelId}')">📋 View Submissions</button>`
+              :`<span style="font-size:11px;color:var(--text-3)">No submissions</span>`}
+          </div>
+        </div>
+        ${a.description?`<div class="assign-desc">${a.description}</div>`:''}
+        <div class="subs-panel" id="${panelId}">
+          <div class="subs-panel-title">Submissions (${subs.length})</div>
+          ${subsHTML}
+        </div>
+      </div>
+    </div>`;
+}
+
+/* PDF TAB SWITCH */
+function switchTab(tab) {
+  currentTab=tab;
+  document.getElementById('pdfTab').style.display  = tab==='pdf' ?'block':'none';
+  document.getElementById('linkTab').style.display = tab==='link'?'block':'none';
+  document.getElementById('tabPdf').classList.toggle('active',  tab==='pdf');
+  document.getElementById('tabLink').classList.toggle('active', tab==='link');
+  selectedFile=null;
+  document.getElementById('fileSelectedInfo').style.display='none';
+}
+
+function handleFileSelect(input) {
+  const file=input.files[0]; if(!file) return;
+  selectedFile=file;
+  document.getElementById('fileSelectedName').textContent=file.name;
+  document.getElementById('fileSelectedInfo').style.display='flex';
+}
+
+// Drag & drop
+window.addEventListener('load', ()=>{
+  const zone=document.getElementById('dropZone'); if(!zone) return;
+  zone.addEventListener('dragover', e=>{e.preventDefault();zone.classList.add('dragover');});
+  zone.addEventListener('dragleave',()=>zone.classList.remove('dragover'));
+  zone.addEventListener('drop',e=>{
+    e.preventDefault(); zone.classList.remove('dragover');
+    const file=e.dataTransfer.files[0]; if(!file) return;
+    selectedFile=file;
+    document.getElementById('fileSelectedName').textContent=file.name;
+    document.getElementById('fileSelectedInfo').style.display='flex';
+  });
+});
+
+/* OPEN SUBMIT MODAL */
+function openUpload(assignId, title) {
+  currentAssignId=assignId;
+  document.getElementById('modalAssignTitle').value=title;
+  document.getElementById('modalFileUrl').value='';
+  document.getElementById('modalNotes').value='';
+  selectedFile=null;
+  document.getElementById('fileSelectedInfo').style.display='none';
+  document.getElementById('pdfFile').value='';
+  document.getElementById('uploadProgress').style.display='none';
+  document.getElementById('uploadProgressBar').style.width='0%';
+  switchTab('pdf');
+  document.getElementById('uploadModal').classList.add('open');
+}
+
+/* STUDENT SUBMIT */
+async function submitAssignment() {
+  const notes = document.getElementById('modalNotes').value.trim();
+  const btn = document.getElementById('submitBtn');
+
+  if (!currentAssignId) {
+    showToast('Assignment ID missing','error');
+    return;
+  }
+
+  try {
+    btn.disabled = true;
+    btn.textContent = '⏳ Uploading...';
+
+    let res;
+
+    if (currentTab === 'pdf') {
+      if (!selectedFile) {
+        showToast('Please select a PDF file','error');
+        return;
+      }
+
+      // ✅ REAL FILE UPLOAD (MULTER)
+      const formData = new FormData();
+      formData.append("file", selectedFile);
+      formData.append("assignmentId", currentAssignId);
+      formData.append("studentEmail", EMAIL);
+      formData.append("notes", notes);
+
+      res = await fetch(`${BASE}/api/assignment/submit`, {
+        method: "POST",
+        body: formData
+      });
+
+    } else {
+      // link submission (optional)
+      const fileUrl = document.getElementById('modalFileUrl').value.trim();
+      if (!fileUrl) {
+        showToast('Please enter a Drive link','error');
+        return;
+      }
+
+      res = await fetch(`${BASE}/api/assignment/submit`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          assignmentId: currentAssignId,
+          studentEmail: EMAIL,
+          fileUrl,
+          notes
+        })
+      });
+    }
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      showToast(data.error || 'Submission failed','error');
+      return;
+    }
+
+    closeModal('uploadModal');
+    showToast('Assignment submitted! ✅','success');
+    renderAssignments();
+
+  } catch (err) {
+    showToast('Server error — is backend running?','error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '📤 Submit';
+  }
+}
+
+/* OPEN CREATE MODAL */
+function openCreate() {
+  ['createTitle','createDesc'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('createSubject').value='';
+  document.getElementById('createDeadline').value='';
+  document.getElementById('createMaxMarks').value='20';
+  document.getElementById('createModal').classList.add('open');
+}
+
+/* CREATE ASSIGNMENT */
+async function createAssignment() {
+  const title=document.getElementById('createTitle').value.trim();
+  const subject=document.getElementById('createSubject').value;
+  const desc=document.getElementById('createDesc').value.trim();
+  const deadline=document.getElementById('createDeadline').value;
+  const maxMarks=parseInt(document.getElementById('createMaxMarks').value)||20;
+  if (!title)   { showToast('Title is required','error');  return; }
+  if (!subject) { showToast('Select a subject','error');   return; }
+  if (!deadline){ showToast('Set a deadline','error');     return; }
+  try {
+    const res=await fetch(`${BASE}/api/assignment/create`,{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({title,subject,description:desc,deadline,createdBy:EMAIL,maxMarks})
+    });
+    const data=await res.json();
+    if (!res.ok){ showToast(data.error||'Create failed','error'); return; }
+    closeModal('createModal');
+    showToast(`"${title}" created! ✅`,'success');
+    renderAssignments();
+  } catch { showToast('Server error','error'); }
+}
+
+/* GIVE MARKS */
+async function giveMarks(assignmentId,studentEmail,maxMarks) {
+  const inputId=`mi_${assignmentId}_${studentEmail.replace(/[@.]/g,'_')}`;
+  const input=document.getElementById(inputId); if(!input) return;
+  const marks=parseInt(input.value);
+  if (isNaN(marks)||marks<0||marks>maxMarks){ showToast(`Enter valid marks (0–${maxMarks})`,'error'); return; }
+  try {
+    const res=await fetch(`${BASE}/api/assignment/marks`,{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({assignmentId,studentEmail,marks})
+    });
+    const data=await res.json();
+    if (!res.ok){ showToast(data.error||'Failed','error'); return; }
+    showToast(`Marks saved: ${marks}/${maxMarks} ✅`,'success');
+    renderAssignments();
+  } catch { showToast('Server error','error'); }
+}
+
+/* HELPERS */
+function togglePanel(id){ document.getElementById(id)?.classList.toggle('open'); }
+function closeModal(id){ document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(o=>
+  o.addEventListener('click',e=>{ if(e.target===o) o.classList.remove('open'); })
+);
+
+/* INIT + REAL-TIME POLLING every 15s */
+renderAssignments();
+setInterval(renderAssignments, 15000);
+
+</script>
+</body>
+</html>

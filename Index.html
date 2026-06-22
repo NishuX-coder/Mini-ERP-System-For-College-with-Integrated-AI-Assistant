@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAIT Login</title>
+
+<link rel="stylesheet" href="style.css">
+</head>
+
+<body class="login-page">
+
+<div class="login-bg">
+  <img src="background_login.png">
+  <div class="login-overlay"></div>
+</div>
+
+<div class="login-card">
+
+  <div class="login-logo">
+    <img src="logo.png">
+  </div>
+
+  <div class="login-title">RAIT LOGIN</div>
+
+  <input type="email" id="email" class="glass-input" placeholder="Enter Email">
+  <input type="password" id="password" class="glass-input" placeholder="Enter Password">
+
+  <button class="login-btn" onclick="login()">CONTINUE</button>
+
+  <p class="footer">© Ramrao Adik Institute of Technology</p>
+
+</div>
+
+<script>
+function login() {
+
+  let email    = document.getElementById("email").value.trim().toLowerCase();
+  let password = document.getElementById("password").value.trim();
+
+  let pattern = /^[a-zA-Z0-9._%+-]+@dypatil\.edu$/;
+
+  if (pattern.test(email) && password.length > 0) {
+
+    // ✅ FIXED: office gets its own role now
+    let role = 'student';
+    if      (email.startsWith('teacher@')) role = 'teacher';
+    else if (email.startsWith('office@'))  role = 'office';
+
+    localStorage.setItem("role",      role);
+    localStorage.setItem("userEmail", email);
+
+    window.location.href = "dashboard.html";
+
+  } else {
+    alert("Please enter a valid DYP email and password.");
+  }
+}
+</script>
+
+</body>
+</html>

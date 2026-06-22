@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Assignments — RAIT ERP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Syne:wght@700;800&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="style.css"/>
+<style>
+  .assign-card {
+    padding: 0;
+    overflow: hidden;
+  }
+  .assign-header {
+    padding: 18px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.07);
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .assign-title  { font-size: 14px; font-weight: 700; color: white; margin-bottom: 4px; }
+  .assign-meta   { font-size: 11.5px; color: var(--text-3); display: flex; gap: 14px; flex-wrap: wrap; }
+  .assign-meta span { display: flex; align-items: center; gap: 4px; }
+  .assign-body   { padding: 14px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .assign-marks  { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 800; color: white; }
+  .assign-marks span { font-size: 13px; font-weight: 500; color: var(--text-3); }
+  .upload-zone {
+    border: 2px dashed rgba(255,255,255,0.15);
+    border-radius: 10px;
+    padding: 18px;
+    text-align: center;
+    cursor: pointer;
+    transition: var(--t);
+    flex: 1;
+  }
+  .upload-zone:hover { border-color: rgba(200,16,46,0.5); background: rgba(200,16,46,0.05); }
+  .upload-zone p { font-size: 12px; color: var(--text-3); margin-top: 4px; }
+  .filter-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ftab {
+    padding: 6px 14px; border-radius: 8px; cursor: pointer;
+    font-size: 12px; font-weight: 600; border: 1px solid rgba(255,255,255,0.12);
+    background: var(--glass-bg); color: var(--text-2); transition: var(--t);
+  }
+  .ftab.active { background: var(--red-light); border-color: rgba(200,16,46,0.4); color: white; }
+  .ftab:hover:not(.active) { background: var(--glass-bg2); color: white; }
+  .assigns-grid { display: flex; flex-direction: column; gap: 12px; }
+  .color-bar { width: 4px; border-radius: 4px; align-self: stretch; flex-shrink: 0; min-height: 60px; }
+  .subject-tag {
+    display: inline-block; font-size: 10px; font-weight: 700;
+    padding: 2px 8px; border-radius: 5px; letter-spacing: 0.3px;
+    background: rgba(255,255,255,0.08); color: var(--text-2); border: 1px solid rgba(255,255,255,0.1);
+  }
+</style>
+</head>
+<body>
+
+<div class="layout" id="appLayout"></div>
+
+<!-- Upload Modal -->
+<div class="modal-overlay" id="uploadModal">
+  <div class="modal">
+    <div class="modal-title">📤 Submit Assignment</div>
+    <div class="modal-row">
+      <div class="modal-label">Assignment</div>
+      <input class="glass-input" id="modalAssignTitle" readonly/>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Upload File (Simulated)</div>
+      <input type="file" class="glass-input" id="modalFile" accept=".pdf,.docx,.zip"/>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Notes (optional)</div>
+      <input class="glass-input" id="modalNotes" placeholder="Any additional notes..."/>
+    </div>
+    <div class="modal-actions">
+      <button class="glass-btn secondary" onclick="closeModal('uploadModal')">Cancel</button>
+      <button class="glass-btn" onclick="submitAssignment()">Submit</button>
+    </div>
+  </div>
+</div>
+
+<!-- Marks Modal (Teacher) -->
+<div class="modal-overlay" id="marksModal">
+  <div class="modal">
+    <div class="modal-title">✏️ Assign Marks</div>
+    <div class="modal-row">
+      <div class="modal-label">Assignment</div>
+      <input class="glass-input" id="marksAssignTitle" readonly/>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Marks Obtained</div>
+      <input class="glass-input" type="number" id="marksInput" placeholder="e.g. 18" min="0"/>
+    </div>
+    <div class="modal-row">
+      <div class="modal-label">Out of</div>
+      <input class="glass-input" id="marksMax" readonly/>
+    </div>
+    <div class="modal-actions">
+      <button class="glass-btn secondary" onclick="closeModal('marksModal')">Cancel</button>
+      <button class="glass-btn" onclick="saveMarks()">Save Marks</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+<script>
+document.getElementById('appLayout').innerHTML = sidebarHTML() + `
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="topbar-title">Assignments</div>
+        <div class="topbar-sub" id="topbarDate">—</div>
+      </div>
+      <div class="topbar-right">
+        <div class="t-pill"><span class="dot"></span> Portal Active</div>
+        <div class="t-pill sem" id="semBadge">Sem —</div>
+        <div class="t-pill" id="topbarEmail" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">—</div>
+      </div>
+    </div>
+    <div class="content">
+      <!-- Filter bar -->
+      <div class="glass-card" style="padding:14px 20px;flex-shrink:0">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div class="filter-tabs" id="statusTabs">
+            <div class="ftab active" data-filter="all" onclick="setFilter('all',this)">All</div>
+            <div class="ftab" data-filter="pending" onclick="setFilter('pending',this)">Pending</div>
+            <div class="ftab" data-filter="overdue" onclick="setFilter('overdue',this)">Overdue</div>
+            <div class="ftab" data-filter="submitted" onclick="setFilter('submitted',this)">Submitted</div>
+            <div class="ftab" data-filter="checked" onclick="setFilter('checked',this)">Checked</div>
+          </div>
+          <select class="glass-input" id="subjectFilter" style="width:200px" onchange="renderAssignments()">
+            <option value="">All Subjects</option>
+            ${SUBJECTS.map(s => `<option value="${s}">${s}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <!-- Summary strip -->
+      <div class="stats-strip" id="assignStats"></div>
+
+      <!-- List -->
+      <div class="assigns-grid" id="assignList"></div>
+    </div>
+  </div>
+`;
+
+initSidebar('assignments');
+
+let currentFilter = 'all';
+let currentAssignId = null;
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.ftab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderAssignments();
+}
+
+async function renderAssignments() {
+  const assignments = await api('/api/assignments');
+  const subFilter   = document.getElementById('subjectFilter')?.value || '';
+
+  // Stats
+  const total     = assignments.length;
+  const pending   = assignments.filter(a=>a.status==='pending').length;
+  const overdue   = assignments.filter(a=>a.status==='overdue').length;
+  const submitted = assignments.filter(a=>a.status==='submitted').length;
+  const checked   = assignments.filter(a=>a.status==='checked').length;
+
+  document.getElementById('assignStats').innerHTML = `
+    <div class="glass-card sc amber"><div class="sc-ico amber">📋</div><div class="sc-label">Total</div><div class="sc-val">${total}</div><div class="sc-sub">assignments</div></div>
+    <div class="glass-card sc red"><div class="sc-ico red">⏰</div><div class="sc-label">Overdue</div><div class="sc-val">${overdue}</div><div class="sc-sub warn">need action</div></div>
+    <div class="glass-card sc blue"><div class="sc-ico blue">📤</div><div class="sc-label">Submitted</div><div class="sc-val">${submitted}</div><div class="sc-sub info">awaiting check</div></div>
+    <div class="glass-card sc green"><div class="sc-ico green">✅</div><div class="sc-label">Checked</div><div class="sc-val">${checked}</div><div class="sc-sub ok">marks given</div></div>
+  `;
+
+  let filtered = assignments;
+  if (currentFilter !== 'all') filtered = filtered.filter(a => a.status === currentFilter);
+  if (subFilter) filtered = filtered.filter(a => a.subject === subFilter);
+
+  if (!filtered.length) {
+    document.getElementById('assignList').innerHTML = `<div class="glass-card"><div class="empty-state"><div class="emoji">📭</div>No assignments match your filter.</div></div>`;
+    return;
+  }
+
+  document.getElementById('assignList').innerHTML = filtered.map((a,i) => {
+    const si = SUBJECTS.indexOf(a.subject);
+    const color = SUBJECT_COLORS[si] || 'var(--red)';
+    const canSubmit = a.status === 'pending' || a.status === 'overdue';
+    const canMark   = a.status === 'submitted';
+
+    return `
+      <div class="glass-card assign-card" style="display:flex;align-items:stretch;animation-delay:${i*0.06}s">
+        <div class="color-bar" style="background:${color};margin:12px 0 12px 12px"></div>
+        <div style="flex:1">
+          <div class="assign-header">
+            <div>
+              <div style="margin-bottom:6px"><span class="subject-tag">${SUBJECT_ABBR[a.subject]}</span></div>
+              <div class="assign-title">${a.title}</div>
+              <div class="assign-meta">
+                <span>📅 Due: ${fmtDate(a.due)}</span>
+                <span>📊 Max Marks: ${a.maxMarks}</span>
+              </div>
+            </div>
+            ${chipHTML(a.status)}
+          </div>
+          <div class="assign-body">
+            ${a.marks !== null ? `<div><div class="assign-marks">${a.marks}<span> / ${a.maxMarks}</span></div><div style="font-size:11px;color:var(--text-3)">Marks obtained</div></div>` : ''}
+            <div style="flex:1"></div>
+            ${canSubmit ? `<button class="glass-btn small" onclick="openUpload(${a.id},'${a.title.replace(/'/,"\\'")}')">📤 Submit</button>` : ''}
+            ${canMark   ? `<button class="glass-btn small" onclick="openMarks(${a.id},'${a.title.replace(/'/,"\\'")}',${a.maxMarks})">✏️ Assign Marks</button>` : ''}
+            ${a.status === 'checked' ? `<span style="font-size:12px;color:var(--text-3)">✓ Graded</span>` : ''}
+            ${a.status === 'submitted' ? `<span style="font-size:12px;color:var(--blue)">Awaiting marks...</span>` : ''}
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function openUpload(id, title) {
+  currentAssignId = id;
+  document.getElementById('modalAssignTitle').value = title;
+  document.getElementById('modalFile').value = '';
+  document.getElementById('modalNotes').value = '';
+  document.getElementById('uploadModal').classList.add('open');
+}
+
+function openMarks(id, title, maxMarks) {
+  currentAssignId = id;
+  document.getElementById('marksAssignTitle').value = title;
+  document.getElementById('marksInput').value = '';
+  document.getElementById('marksInput').max = maxMarks;
+  document.getElementById('marksMax').value = maxMarks;
+  document.getElementById('marksModal').classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+function submitAssignment() {
+  const data = loadData();
+  const a = data.assignments.find(a => a.id === currentAssignId);
+  if (a) { a.status = 'submitted'; saveData(data); }
+  closeModal('uploadModal');
+  showToast('Assignment submitted successfully!', 'success');
+  renderAssignments();
+}
+
+function saveMarks() {
+  const marks = parseInt(document.getElementById('marksInput').value);
+  const max   = parseInt(document.getElementById('marksMax').value);
+  if (isNaN(marks) || marks < 0 || marks > max) {
+    showToast('Please enter valid marks (0–' + max + ')', 'error'); return;
+  }
+  const data = loadData();
+  const a = data.assignments.find(a => a.id === currentAssignId);
+  if (a) { a.marks = marks; a.status = 'checked'; saveData(data); }
+  closeModal('marksModal');
+  showToast('Marks saved: ' + marks + '/' + max, 'success');
+  renderAssignments();
+}
+
+// Close modal on overlay click
+document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if(e.target===o) o.classList.remove('open'); }));
+
+startAutoRefresh(renderAssignments);
+window.addEventListener('erpDataChanged', renderAssignments);
+</script>
+</body>
+</html>

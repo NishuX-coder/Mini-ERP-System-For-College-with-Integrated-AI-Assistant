@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Attendance — RAIT ERP</title>
+
+<link rel="stylesheet" href="style.css"/>
+</head>
+
+<body>
+
+<div class="layout" id="appLayout"></div>
+
+<script src="script.js"></script>
+
+<script>
+
+const role = localStorage.getItem("role");
+
+/* 🔥 TEACHER PANEL */
+let teacherPanel = "";
+
+if (role === "teacher") {
+  teacherPanel = `
+    <div class="glass-card teacher-box">
+
+      <div class="ph">
+        <div class="pt">Update Attendance</div>
+      </div>
+
+      <div class="pbody">
+
+        <div class="form-grid">
+          <input id="email" class="glass-input" placeholder="Student Email" />
+
+          <select id="subject" class="glass-input">
+            <option value="">Select Subject</option>
+            <option>OS</option>
+            <option>FM</option>
+            <option>STATS</option>
+            <option>AOA</option>
+            <option>IOT</option>
+          </select>
+        </div>
+
+        <div class="form-grid">
+          <input id="attended" type="number" class="glass-input" placeholder="Lectures Attended" />
+          <input id="total" type="number" class="glass-input" placeholder="Total Lectures" />
+        </div>
+
+        <div class="form-actions">
+          <button onclick="viewStudentAttendance()" class="glass-btn secondary">View Student</button>
+          <button onclick="updateAttendance()" class="glass-btn">Update</button>
+        </div>
+
+      </div>
+
+    </div>
+
+    <div id="teacherView"></div>
+  `;
+}
+
+/* UI BUILD */
+document.getElementById('appLayout').innerHTML = sidebarHTML() + `
+<div class="main">
+
+  <div class="topbar">
+    <div class="topbar-title">Attendance</div>
+  </div>
+
+  <div class="content">
+    ${teacherPanel}
+    <div id="attContent"></div>
+  </div>
+
+</div>
+`;
+
+initSidebar('attendance');
+
+/* FETCH */
+async function fetchAttendance(email) {
+  const res = await fetch(`http://localhost:5000/api/attendance/${email}`);
+  return await res.json();
+}
+
+/* ✅ STUDENT VIEW ONLY */
+async function renderAttendance() {
+
+  const role = localStorage.getItem("role");
+
+  /* ❌ hide for teacher */
+  if (role === "teacher") {
+    document.getElementById('attContent').innerHTML = "";
+    return;
+  }
+
+  const email = localStorage.getItem("userEmail");
+  const data = await fetchAttendance(email);
+
+  document.getElementById('attContent').innerHTML = `
+    <div class="grid">
+      ${data.map(a => {
+
+        const percent = a.percentage || 0;
+
+        return `
+        <div class="glass-card donut-card">
+
+          <div class="donut">
+            <div class="donut-inner">${percent}%</div>
+          </div>
+
+          <h3>${a.subject}</h3>
+
+        </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  document.querySelectorAll(".donut").forEach((d, i) => {
+    const percent = data[i].percentage || 0;
+    d.style.background =
+      `conic-gradient(#ff2e2e ${percent}%, rgba(255,255,255,0.08) 0)`;
+  });
+}
+
+/* 🔥 TEACHER VIEW (DONUT STYLE) */
+async function viewStudentAttendance() {
+
+  const email = document.getElementById("email").value;
+
+  if (!email) {
+    alert("Enter student email");
+    return;
+  }
+
+  const data = await fetchAttendance(email);
+
+  document.getElementById("teacherView").innerHTML = `
+    <div class="grid">
+      ${data.length === 0 
+        ? "<p style='color:white;'>No data found</p>"
+        : data.map(a => {
+
+            const percent = a.percentage || 0;
+
+            return `
+            <div class="glass-card donut-card">
+
+              <div class="donut">
+                <div class="donut-inner">${percent}%</div>
+              </div>
+
+              <h3>${a.subject}</h3>
+
+            </div>
+            `;
+          }).join('')
+      }
+    </div>
+  `;
+
+  document.querySelectorAll("#teacherView .donut").forEach((d, i) => {
+    const percent = data[i].percentage || 0;
+    d.style.background =
+      `conic-gradient(#ff2e2e ${percent}%, rgba(255,255,255,0.08) 0)`;
+  });
+}
+
+/* UPDATE */
+async function updateAttendance() {
+
+  const email = document.getElementById("email").value;
+  const subject = document.getElementById("subject").value;
+  const attended = document.getElementById("attended").value;
+  const total = document.getElementById("total").value;
+
+  if (!email || !subject || !attended || !total) {
+    alert("Fill all fields");
+    return;
+  }
+
+  await fetch("http://localhost:5000/api/attendance", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ email, subject, attended, total })
+  });
+
+  alert("Updated Successfully");
+}
+
+window.onload = renderAttendance;
+
+</script>
+
+</body>
+</html>
